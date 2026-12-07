@@ -104,11 +104,30 @@ and English done properly, and no permission the app does not need.
   the VPN, reloads on a Wi-Fi/mobile switch, and builds the config (DNS hijack + `auto_detect_interface`,
   with a fallback to the basic config).
 - `network/QrGenerator.kt` — the QR bitmap (zxing).
+- `network/LanDiscovery.kt` — UDP auto-discovery on the LAN / hotspot: the host broadcasts its HTTP port
+  and the shared chat tokens every 2.5 seconds; a guest listens and maps each chat token to the live
+  `http://<hostIp>:<port>`.
+- `network/LocalHotspotManager.kt` — starts and stops Android's local-only hotspot (Android 8+) and
+  returns its SSID and passphrase.
+- `network/WifiProxyServer.kt` — the **router bridge**: an HTTP proxy (default port 8899) and a SOCKS
+  server (default 1080), an optional Wi-Fi Direct group, per-client byte counters with quota, speed
+  limit and block, optional proxy authentication (user `nearchat`, password from
+  `ensureRouterPass`: 12 random characters saved in preferences), an upstream SOCKS option, and a wake
+  lock plus Wi-Fi lock. It publishes `RouterBridgeState`.
+- `network/RootHelper.kt` — the optional **root** helper: finds a working `su` (Magisk, KernelSU,
+  APatch, SuperSU) by actually running it, asks for root, enables IP forwarding, and applies or clears
+  the system-wide HTTP proxy. It is called only from `NetworkHubScreen` and `HomeScreen`.
 - `network/BluetoothChatManager.kt` — the RFCOMM server and client for offline chat.
 - `network/LanHttpServer.kt` — the embedded HTTP/1.1 server: JSON API, Range media streaming, and the
   embedded HTML5 Web UI.
 - `network/LanShareService.kt` — the foreground service (`dataSync`) that keeps the LAN server alive.
 - `network/LanClient.kt` — the native HTTP client for joining a host room from another NearChat.
+- `ui/NetworkHubScreen.kt` — the network hub: router bridge start/stop, upstream SOCKS and the Xray/
+  sing-box config with its overrides, auto-start of the VPN.
+- `ui/RouterBridgeDialog.kt` — an older router-bridge dialog. When this note was written **no caller
+  was found** for it (the hub screen replaced it), and it falls back to a hard-coded password
+  (`NearChat123`). Do not wire it back in without removing that fallback.
+- `ui/MediaAttachBottomSheet.kt` — the attach-media bottom sheet with recent media tiles.
 - `ui/theme/Theme.kt`, `ui/HomeScreen.kt`, `ui/ChatScreen.kt`, `ui/MediaViewerOverlay.kt`,
   `ui/BluetoothChatScreen.kt`, `ui/RemoteChatScreen.kt`, `ui/SharePickerDialog.kt` — the UI.
 - `libcore/`, `buildScript/`, `run` — the NekoBox core sources and its build scripts (Go + NDK).
@@ -152,6 +171,12 @@ and English done properly, and no permission the app does not need.
   Web UI uses. Media is streamed with HTTP Range so video can seek.
 - **Discovery of the address:** `PhysicalNetwork` exists because a VPN (this app's own, or another)
   changes the default network; the LAN address must come from the real Wi-Fi/hotspot interface.
+- **Router bridge:** `WifiProxyServer` shares this phone's connection with other devices through a
+  local HTTP proxy and a SOCKS server; `NetworkHubScreen` controls it, and `RootHelper` adds the root-only
+  extras (IP forwarding, a system-wide proxy) when the owner asks for them. Both servers listen on `0.0.0.0`, and proxy authentication is **optional**
+  (`router_require_auth` in preferences, off by default), so anyone on the same hotspot or Wi-Fi can
+  use the proxy unless the owner turns authentication on. Treat the quota, speed-limit and password
+  code as security-sensitive and do not make this any weaker.
 - **Bluetooth:** `BluetoothChatManager` runs an RFCOMM server socket on the host and connects to a
   paired device on the guest. Messages are newline-delimited JSON, the same shape as the LAN API
   where possible.
